@@ -675,7 +675,7 @@ services:
       - "./freshrss/data:/var/www/FreshRSS/data"
       - "./freshrss/extensions:/var/www/FreshRSS/extensions"
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:80/"]
+      test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1', 80) ? 0 : 1);"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -736,12 +736,6 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ./portainer:/data
-    healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:9000/"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 30s
     restart: unless-stopped
 
   uptime-kuma:
@@ -756,7 +750,7 @@ services:
     environment:
       - TZ=${TZ}
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:3001/"]
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:3001/"]
       interval: 30s
       timeout: 5s
       retries: 3

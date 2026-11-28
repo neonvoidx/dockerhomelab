@@ -18,7 +18,9 @@ Direct published service ports remain available on the host. Router/firewall rul
 
 ## Health checks and monitoring
 
-Critical services define Docker `healthcheck` entries so `docker compose up -d --wait` (used by the backup script) can confirm they are ready. Traefik uses its built-in `traefik healthcheck --ping` command with `--ping=true`; other services use cheap local HTTP requests. Both Authentik server and worker use the image's built-in `ak healthcheck` command, so no extra HTTP client is required. Services without a health check are still started and backed up, but `--wait` cannot validate them.
+Critical services define Docker `healthcheck` entries so `docker compose up -d --wait` (used by the backup script) can confirm they are ready. Traefik uses its built-in `traefik healthcheck --ping` command with `--ping=true`; other services use cheap local HTTP requests. Both Authentik server and worker use the image's built-in `ak healthcheck` command, so no extra HTTP client is required. Uptime Kuma uses its bundled `curl`, and FreshRSS uses PHP `fsockopen` because those images do not provide `wget`. Portainer's image has neither a shell nor an HTTP client, so it intentionally has no Docker healthcheck; monitor it with Uptime Kuma instead. Services without a health check are still started and backed up, but `--wait` cannot validate them.
+
+Traefik filters Docker containers whose health is `starting` or `unhealthy` out of its dynamic configuration. A failed healthcheck therefore removes the router entirely and returns `404`, not `502`. Check container health first when a newly added route 404s.
 
 Uptime Kuma runs at `https://status.${BASE_DOMAIN_NAME}` on the LAN allowlist. It uses the read-only Docker socket proxy at `tcp://docker-socket-proxy:2375` for container monitors and stores its state in `./uptime-kuma`. Recommended monitors: Docker container state for the core services, HTTP/keyword checks such as `https://jelly.${BASE_DOMAIN_NAME}/System/Info/Public`, and TLS certificate expiry for public hostnames. These checks run inside the LAN; public WAN/DNS path validation is out of scope.
 
