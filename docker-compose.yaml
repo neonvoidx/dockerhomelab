@@ -756,6 +756,7 @@ services:
       - "request.${BASE_DOMAIN_NAME}:${DNS_BIND_IP}"
       - "books.${BASE_DOMAIN_NAME}:${DNS_BIND_IP}"
       - "status.${BASE_DOMAIN_NAME}:${DNS_BIND_IP}"
+      - "portainer.${BASE_DOMAIN_NAME}:${DNS_BIND_IP}"
     healthcheck:
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:3001/"]
       interval: 30s
