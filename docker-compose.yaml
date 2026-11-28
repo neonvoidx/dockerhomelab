@@ -49,6 +49,7 @@ services:
       - --api=true
       - --api.insecure=true
       - --api.dashboard=true
+      - --ping=true
       - --certificatesresolvers.letsencrypt.acme.dnschallenge=true
       - --certificatesresolvers.letsencrypt.acme.dnschallenge.provider=cloudflare
       - --certificatesresolvers.letsencrypt.acme.email=${EMAIL}
@@ -77,6 +78,12 @@ services:
         mode: host
     volumes:
       - ./traefik:/config
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.traefik.rule=Host(`traefik.${BASE_DOMAIN_NAME}`)"
@@ -108,6 +115,12 @@ services:
       - ./sabnzbd:/config
       - /nzb:/downloads
       - /nzb/incomplete:/incomplete-downloads
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8080/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     restart: unless-stopped
 
   radarr:
@@ -135,13 +148,20 @@ services:
       - /movies:/movies
       - /nzb:/downloads
       - /torrent:/data/torrents
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:7878/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     restart: unless-stopped
 
   sonarr:
     networks:
       - media
     depends_on:
-      - sabnzbd
+      sabnzbd:
+        condition: service_healthy
     image: linuxserver/sonarr
     labels:
       - "traefik.docker.network=${COMPOSE_PROJECT_NAME}_media"
@@ -163,12 +183,19 @@ services:
       - /tv:/tv
       - /nzb:/downloads
       - /torrent:/data/torrents
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8989/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     restart: unless-stopped
   lidarr:
     networks:
       - media
     depends_on:
-      - sabnzbd
+      sabnzbd:
+        condition: service_healthy
     image: linuxserver/lidarr
     labels:
       - "traefik.docker.network=${COMPOSE_PROJECT_NAME}_media"
@@ -190,6 +217,12 @@ services:
       - /music:/music
       - /nzb:/downloads
       - /torrent:/data/torrents
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8686/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     restart: unless-stopped
   tautulli:
     networks:
@@ -205,6 +238,12 @@ services:
       - "traefik.http.middlewares.middleware-ipwhitelist.ipallowlist.sourcerange=127.0.0.1/32,192.168.86.0/24"
       - "traefik.http.routers.tautulli.middlewares=middleware-ipwhitelist"
     container_name: tautulli
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8181/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     restart: unless-stopped
     volumes:
       - ./tautulli:/config
@@ -227,6 +266,12 @@ services:
       - "traefik.http.routers.overseerr.tls.certresolver=letsencrypt"
       - "traefik.http.services.overseerr.loadbalancer.server.port=5055"
     container_name: seerr
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:5055/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     environment:
       - PUID=${PUID}
       - PGID=${PGID}
@@ -270,6 +315,12 @@ services:
       - "traefik.http.routers.prowlarr.middlewares=middleware-ipwhitelist"
     volumes:
       - ./prowlarr:/config
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:9696/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     restart: unless-stopped
 
   autoscan-adapter:
@@ -277,7 +328,8 @@ services:
     networks:
       - media
     depends_on:
-      - plex
+      plex:
+        condition: service_healthy
     image: dantebarba/autoscan-adapter
     container_name: autoscan-adapter
     restart: unless-stopped
@@ -330,6 +382,12 @@ services:
       - /tv:/tv
       - /movies:/movies
       - /prerolls:/prerolls
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:32400/identity"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
     restart: unless-stopped
     labels:
       - "traefik.docker.network=${COMPOSE_PROJECT_NAME}_media"
@@ -352,6 +410,12 @@ services:
       - PUID=${PUID}
     volumes:
       - ./notifiarr:/config
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:5454/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     labels:
       - "traefik.docker.network=${COMPOSE_PROJECT_NAME}_media"
       - "traefik.enable=true"
@@ -390,6 +454,12 @@ services:
     # NAT hairpinning is unavailable on the host.
     extra_hosts:
       - "auth.${BASE_DOMAIN_NAME}:host-gateway"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8096/System/Info/Public"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
     restart: unless-stopped
     labels:
       - "traefik.docker.network=${COMPOSE_PROJECT_NAME}_media"
@@ -406,8 +476,10 @@ services:
     networks:
       - media
     depends_on:
-      - plex
-      - jellyfin
+      plex:
+        condition: service_healthy
+      jellyfin:
+        condition: service_healthy
     restart: unless-stopped
     environment:
       - PUID=${PUID}
@@ -457,6 +529,12 @@ services:
       AUTHENTIK_WEB__BASE_URL: https://auth.${BASE_DOMAIN_NAME}
       AUTHENTIK_ERROR_REPORTING__ENABLED: "false"
     shm_size: 512mb
+    healthcheck:
+      test: ["CMD", "ak", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
     volumes:
       - ./authentik/data:/data
       - ./authentik/custom-templates:/templates
@@ -488,6 +566,12 @@ services:
       AUTHENTIK_WEB__BASE_URL: https://auth.${BASE_DOMAIN_NAME}
       AUTHENTIK_ERROR_REPORTING__ENABLED: "false"
     shm_size: 512mb
+    healthcheck:
+      test: ["CMD", "ak", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
     volumes:
       - ./authentik/data:/data
       - ./authentik/custom-templates:/templates
@@ -496,7 +580,8 @@ services:
     networks:
       - media
     depends_on:
-      - plex
+      plex:
+        condition: service_healthy
     image: kometateam/kometa:latest
     container_name: kometa
     restart: unless-stopped
@@ -544,6 +629,12 @@ services:
       - "RUN_TIME=05:00,18:00"
       - DISABLE_UI=false
     image: "ghcr.io/fscorrupt/posterizarr:latest"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8000/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     restart: "unless-stopped"
     volumes:
       - "./posterizarr:/config"
@@ -583,6 +674,12 @@ services:
     volumes:
       - "./freshrss/data:/var/www/FreshRSS/data"
       - "./freshrss/extensions:/var/www/FreshRSS/extensions"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:80/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     labels:
       - "traefik.docker.network=${COMPOSE_PROJECT_NAME}_rss"
       - "traefik.enable=true"
@@ -605,6 +702,12 @@ services:
     volumes:
       - "./kavita/config:/config"
       - "/books:/books"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:5000/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     labels:
       - "traefik.docker.network=${COMPOSE_PROJECT_NAME}_books"
       - "traefik.enable=true"
@@ -633,7 +736,40 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ./portainer:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:9000/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     restart: unless-stopped
+
+  uptime-kuma:
+    image: louislam/uptime-kuma:1
+    container_name: uptime-kuma
+    restart: unless-stopped
+    networks:
+      - management
+      - docker-api
+    volumes:
+      - ./uptime-kuma:/app/data
+    environment:
+      - TZ=${TZ}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:3001/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=${COMPOSE_PROJECT_NAME}_management"
+      - "traefik.http.routers.uptimekuma.rule=Host(`status.${BASE_DOMAIN_NAME}`)"
+      - "traefik.http.routers.uptimekuma.entrypoints=websecure"
+      - "traefik.http.routers.uptimekuma.tls.certresolver=letsencrypt"
+      - "traefik.http.services.uptimekuma.loadbalancer.server.port=3001"
+      - "traefik.http.middlewares.middleware-ipwhitelist.ipallowlist.sourcerange=127.0.0.1/32,192.168.86.0/24"
+      - "traefik.http.routers.uptimekuma.middlewares=middleware-ipwhitelist"
 
 networks:
   default: {}

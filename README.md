@@ -16,6 +16,16 @@ Compose configuration for a media stack, FreshRSS, and Kavita. The maintained br
 
 Direct published service ports remain available on the host. Router/firewall rules must restrict external access to the intended services. Traefik's allowlist only protects requests passing through those routers.
 
+## Health checks and monitoring
+
+Critical services define Docker `healthcheck` entries so `docker compose up -d --wait` (used by the backup script) can confirm they are ready. Traefik uses its built-in `traefik healthcheck --ping` command with `--ping=true`; other services use cheap local HTTP requests. Both Authentik server and worker use the image's built-in `ak healthcheck` command, so no extra HTTP client is required. Services without a health check are still started and backed up, but `--wait` cannot validate them.
+
+Uptime Kuma runs at `https://status.${BASE_DOMAIN_NAME}` on the LAN allowlist. It uses the read-only Docker socket proxy at `tcp://docker-socket-proxy:2375` for container monitors and stores its state in `./uptime-kuma`. Recommended monitors: Docker container state for the core services, HTTP/keyword checks such as `https://jelly.${BASE_DOMAIN_NAME}/System/Info/Public`, and TLS certificate expiry for public hostnames. These checks run inside the LAN; public WAN/DNS path validation is out of scope.
+
+Discord alerting is optional. Create a webhook in Discord, then store its URL in `secrets/discord_webhook_url` with mode `600`. If the file exists and is non-empty, `docker-backup.sh` posts start, success, and failure notices to it. Failure notices include the last 20 lines of `LOG_FILE` (default `/var/log/docker-update-backup.log`) with common token/key/password/secret/webhook values redacted. Notification failures never abort a backup.
+
+Set the Discord URL inside Uptime Kuma separately via **Settings → Notification → Discord**; it is stored in Uptime Kuma's own database and covered by the project backup.
+
 ## Deploying an existing installation
 
 Do not run this checkout against production until its paths and project name match the existing deployment:
@@ -83,6 +93,8 @@ Defaults:
 | `EXPECTED_SYNOLOGY_SOURCE` | Unset; optionally enforce the exact `findmnt` NFS source |
 | `STOP_TIMEOUT` | 120 seconds |
 | `WAIT_TIMEOUT` | 180 seconds |
+| `LOG_FILE` | `/var/log/docker-update-backup.log` |
+| `DISCORD_WEBHOOK_FILE` | `$STACK_DIR/secrets/discord_webhook_url` |
 
 The script:
 

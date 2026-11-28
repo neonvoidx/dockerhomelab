@@ -10,9 +10,55 @@ BACKUP_ROOT=${BACKUP_ROOT:-$SYNOLOGY_MOUNT/backups}
 EXPECTED_SYNOLOGY_SOURCE=${EXPECTED_SYNOLOGY_SOURCE:-}
 WAIT_TIMEOUT=${WAIT_TIMEOUT:-180}
 STOP_TIMEOUT=${STOP_TIMEOUT:-120}
+LOG_FILE=${LOG_FILE:-/var/log/docker-update-backup.log}
+DISCORD_WEBHOOK_FILE=${DISCORD_WEBHOOK_FILE:-$STACK_DIR/secrets/discord_webhook_url}
 
 log() { printf '%s %s\n' "$(date -u +%FT%TZ)" "$*"; }
 die() { log "ERROR: $*" >&2; exit 1; }
+
+# Best-effort Discord notification. A missing webhook or a failed POST never
+# interrupts the backup; the webhook is kept out of Git and out of .env.
+discord_notify() {
+  local kind=$1 message=$2
+  [[ -f $DISCORD_WEBHOOK_FILE && -s $DISCORD_WEBHOOK_FILE ]] || return 0
+  python3 - "$DISCORD_WEBHOOK_FILE" "$kind" "$message" <<'PYDISCORD' >/dev/null 2>&1 || true
+import json
+import socket
+import sys
+import urllib.request
+
+path, kind, message = sys.argv[1:4]
+with open(path, encoding='utf-8') as handle:
+    url = handle.read().strip()
+if not url:
+    raise SystemExit(0)
+content = f"**{kind}** · `{socket.gethostname()}`\n{message}"
+payload = json.dumps({'content': content[:1900]}).encode('utf-8')
+request = urllib.request.Request(
+    url,
+    data=payload,
+    headers={'Content-Type': 'application/json'},
+    method='POST',
+)
+with urllib.request.urlopen(request, timeout=10) as response:
+    response.read()
+PYDISCORD
+}
+
+redact_log() {
+  python3 -c 'import re,sys
+s = sys.stdin.read()
+s = re.sub(r"(?i)((?:token|key|password|secret|webhook)[^\s=:]*[=:]\s*)(\S+)", r"\1<redacted>", s)
+print(s.strip()[-3000:] or "No log details captured.")' 
+}
+
+recent_log() {
+  if [[ -r $LOG_FILE ]]; then
+    tail -n 20 -- "$LOG_FILE" | redact_log
+  else
+    printf 'No readable log at %s.\n' "$LOG_FILE"
+  fi
+}
 for cmd in git docker rsync findmnt flock realpath timeout mktemp python3; do
   command -v "$cmd" >/dev/null || die "Required command missing: $cmd"
 done
@@ -86,12 +132,19 @@ finish() {
   elif (( status != 0 && upgrade_started )); then
     log 'ERROR: Upgrade/startup failed. Inspect the stack before retrying; no automatic database rollback was attempted.' >&2
   fi
+  if (( status == 0 )); then
+    discord_notify SUCCESS 'Backup and update completed successfully.'
+  else
+    discord_notify FAILURE "$(recent_log)"
+  fi
   rm -rf -- "$state"
   exit "$status"
 }
 trap finish EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
+
+discord_notify START 'Backup/update started.'
 
 verify_synology() {
   local fs remote probe
