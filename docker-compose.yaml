@@ -41,6 +41,7 @@ services:
       - books
       - docker-api
       - management
+      - auth
     command:
       - --providers.docker=true
       - --providers.docker.endpoint=tcp://docker-socket-proxy:2375
@@ -235,17 +236,19 @@ services:
     restart: unless-stopped
 
   cloudflare-ddns:
+    user: "${PUID}:${PGID}"
+    # One updater for every public record. Proxy mode is per-domain below:
+    # everything is proxied except jelly (media streaming must stay DNS-only).
     secrets:
       - cloudflare_ddns_api_key
-    image: oznu/cloudflare-ddns
+    image: favonia/cloudflare-ddns:1
     container_name: cloudflare-ddns
-    restart: always
+    restart: unless-stopped
     environment:
-      - API_KEY_FILE=/run/secrets/cloudflare_ddns_api_key
-      - ZONE=${BASE_DOMAIN_NAME}
-      - SUBDOMAIN=${SUBDOMAIN}
-      - PROXIED=true
-      - RRTYPE=A
+      - CLOUDFLARE_API_TOKEN_FILE=/run/secrets/cloudflare_ddns_api_key
+      - DOMAINS=*.${BASE_DOMAIN_NAME},auth.${BASE_DOMAIN_NAME},jelly.${BASE_DOMAIN_NAME}
+      - PROXIED=!is(jelly.${BASE_DOMAIN_NAME})
+      - IP6_PROVIDER=none
 
   prowlarr:
     networks:
@@ -358,44 +361,136 @@ services:
       - "traefik.http.services.notifiarr.loadbalancer.server.port=5454"
       - "traefik.http.routers.notifiarr.middlewares=middleware-ipwhitelist"
 
-  # jellyfin:
-  #   image: lscr.io/linuxserver/jellyfin:latest
-  #   container_name: jellyfin
-  #   environment:
-  #     - PUID=${PUID}
-  #     - PGID=${PGID}
-  #     - TZ=${TZ}
-  #     - JELLYFIN_PublishedServerUrl=jellyfin.${BASE_DOMAIN_NAME}
-  #   devices:
-  #     - /dev/dri:/dev/dri
-  #   volumes:
-  #     - /docker-configs/jellyfin/config:/config
-  #     - /docker-configs/jellyfin/cache:/cache
-  #     - type: bind
-  #       source: /tv
-  #       target: /tv
-  #       read_only: true
-  #     - type: bind
-  #       source: /movies
-  #       target: /movies
-  #       read_only: true
-  #   restart: unless-stopped
-  #   labels:
-  #     - "traefik.enable=true"
-  #     - "traefik.http.routers.jellyfin.rule=Host(`jellyfin.${BASE_DOMAIN_NAME}`)"
-  #     - "traefik.http.routers.jellyfin.entrypoints=websecure"
-  #     - "traefik.http.routers.jellyfin.tls.certresolver=letsencrypt"
-  #     - "traefik.http.services.jellyfin.loadbalancer.server.port=8096"
-  #     - "traefik.http.middlewares.middleware-ipwhitelist.ipallowlist.sourcerange=127.0.0.1/32,192.168.86.0/24"
-  #
-  # jellyplex-watched:
-  #   image: luigi311/jellyplex-watched:latest
-  #   container_name: jellyplex-watched
-  #   restart: unless-stopped
-  #   environment:
-  #     - PUID=1000
-  #     - PGID=1000
-  #   env_file: "./jellywatch/.env"
+  jellyfin:
+    image: lscr.io/linuxserver/jellyfin:version-12.4ubu2604
+    container_name: jellyfin
+    networks:
+      - media
+      - auth
+    environment:
+      - PUID=${PUID}
+      - PGID=${PGID}
+      - TZ=${TZ}
+      - JELLYFIN_PublishedServerUrl=https://jelly.${BASE_DOMAIN_NAME}
+      - JELLYFIN_OIDC_CLIENT_SECRET=${JELLYFIN_OIDC_CLIENT_SECRET}
+    devices:
+      - /dev/dri:/dev/dri
+    volumes:
+      - /docker-configs/jellyfin/config:/config
+      - /docker-configs/jellyfin/cache:/cache
+      - type: bind
+        source: /tv
+        target: /tv
+        read_only: true
+      - type: bind
+        source: /movies
+        target: /movies
+        read_only: true
+    # Lets Jellyfin reach the public auth URL from inside Docker even if
+    # NAT hairpinning is unavailable on the host.
+    extra_hosts:
+      - "auth.${BASE_DOMAIN_NAME}:host-gateway"
+    restart: unless-stopped
+    labels:
+      - "traefik.docker.network=${COMPOSE_PROJECT_NAME}_media"
+      - "traefik.enable=true"
+      - "traefik.http.routers.jellyfin.rule=Host(`jelly.${BASE_DOMAIN_NAME}`)"
+      - "traefik.http.routers.jellyfin.entrypoints=websecure"
+      - "traefik.http.routers.jellyfin.tls.certresolver=letsencrypt"
+      - "traefik.http.services.jellyfin.loadbalancer.server.port=8096"
+
+  jellyplex-watched:
+    image: luigi311/jellyplex-watched:latest
+    container_name: jellyplex-watched
+    init: true
+    networks:
+      - media
+    depends_on:
+      - plex
+      - jellyfin
+    restart: unless-stopped
+    environment:
+      - PUID=${PUID}
+      - PGID=${PGID}
+    env_file: "./jellywatch/.env"
+    volumes:
+      - ./jellywatch:/app/config
+
+  # Authentik: OIDC identity provider for Jellyfin. No ports are published;
+  # the UI is exposed through Traefik at auth.${BASE_DOMAIN_NAME}.
+  authentik-postgresql:
+    image: docker.io/library/postgres:16-alpine
+    container_name: authentik-postgresql
+    restart: unless-stopped
+    networks:
+      - auth
+    env_file:
+      - ./secrets/authentik.env
+    environment:
+      POSTGRES_DB: authentik
+      POSTGRES_USER: authentik
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d authentik -U authentik"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    volumes:
+      - authentik-postgresql:/var/lib/postgresql/data
+
+  authentik-server:
+    image: ghcr.io/goauthentik/server:2026.8.7
+    container_name: authentik-server
+    command: server
+    restart: unless-stopped
+    networks:
+      - auth
+    depends_on:
+      authentik-postgresql:
+        condition: service_healthy
+    env_file:
+      - ./secrets/authentik.env
+    environment:
+      AUTHENTIK_POSTGRESQL__HOST: authentik-postgresql
+      AUTHENTIK_POSTGRESQL__NAME: authentik
+      AUTHENTIK_POSTGRESQL__USER: authentik
+      AUTHENTIK_WEB__BASE_URL: https://auth.${BASE_DOMAIN_NAME}
+      AUTHENTIK_ERROR_REPORTING__ENABLED: "false"
+    shm_size: 512mb
+    volumes:
+      - ./authentik/data:/data
+      - ./authentik/custom-templates:/templates
+    labels:
+      - "traefik.docker.network=${COMPOSE_PROJECT_NAME}_auth"
+      - "traefik.enable=true"
+      - "traefik.http.routers.authentik.rule=Host(`auth.${BASE_DOMAIN_NAME}`)"
+      - "traefik.http.routers.authentik.entrypoints=websecure"
+      - "traefik.http.routers.authentik.tls.certresolver=letsencrypt"
+      - "traefik.http.services.authentik.loadbalancer.server.port=9000"
+
+  authentik-worker:
+    image: ghcr.io/goauthentik/server:2026.8.7
+    container_name: authentik-worker
+    command: worker
+    user: root
+    restart: unless-stopped
+    networks:
+      - auth
+    depends_on:
+      authentik-postgresql:
+        condition: service_healthy
+    env_file:
+      - ./secrets/authentik.env
+    environment:
+      AUTHENTIK_POSTGRESQL__HOST: authentik-postgresql
+      AUTHENTIK_POSTGRESQL__NAME: authentik
+      AUTHENTIK_POSTGRESQL__USER: authentik
+      AUTHENTIK_WEB__BASE_URL: https://auth.${BASE_DOMAIN_NAME}
+      AUTHENTIK_ERROR_REPORTING__ENABLED: "false"
+    shm_size: 512mb
+    volumes:
+      - ./authentik/data:/data
+      - ./authentik/custom-templates:/templates
 
   kometa:
     networks:
@@ -548,9 +643,14 @@ networks:
   media: {}
   rss: {}
   books: {}
+  auth: {}
+
+volumes:
+  authentik-postgresql: {}
 
 secrets:
   cloudflare_ddns_api_key:
     file: ./secrets/cloudflare_ddns_api_key
   cloudflare_dns_api_token:
     file: ./secrets/cloudflare_dns_api_token
+
