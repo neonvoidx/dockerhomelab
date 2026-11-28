@@ -749,6 +749,13 @@ services:
       - ./uptime-kuma:/app/data
     environment:
       - TZ=${TZ}
+    extra_hosts:
+      - "jelly.${BASE_DOMAIN_NAME}:${DNS_BIND_IP}"
+      - "auth.${BASE_DOMAIN_NAME}:${DNS_BIND_IP}"
+      - "traefik.${BASE_DOMAIN_NAME}:${DNS_BIND_IP}"
+      - "request.${BASE_DOMAIN_NAME}:${DNS_BIND_IP}"
+      - "books.${BASE_DOMAIN_NAME}:${DNS_BIND_IP}"
+      - "status.${BASE_DOMAIN_NAME}:${DNS_BIND_IP}"
     healthcheck:
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:3001/"]
       interval: 30s
