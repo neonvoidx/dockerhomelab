@@ -90,7 +90,7 @@ services:
       - "traefik.http.routers.traefik.entrypoints=websecure"
       - "traefik.http.routers.traefik.tls.certresolver=letsencrypt"
       - "traefik.http.routers.traefik.service=api@internal"
-      - "traefik.http.middlewares.middleware-ipwhitelist.ipallowlist.sourcerange=127.0.0.1/32,192.168.86.0/24"
+      - "traefik.http.middlewares.middleware-ipwhitelist.ipallowlist.sourcerange=127.0.0.1/32,192.168.86.0/24,192.168.64.0/24,172.16.0.0/12"
       - "traefik.http.routers.traefik.middlewares=middleware-ipwhitelist"
 
   sabnzbd:
@@ -105,7 +105,7 @@ services:
       - "traefik.http.routers.sabnzbd.entrypoints=websecure"
       - "traefik.http.routers.sabnzbd.tls.certresolver=letsencrypt"
       - "traefik.http.services.sabnzbd.loadbalancer.server.port=8080"
-      - "traefik.http.middlewares.middleware-ipwhitelist.ipallowlist.sourcerange=127.0.0.1/32,192.168.86.0/24"
+      - "traefik.http.middlewares.middleware-ipwhitelist.ipallowlist.sourcerange=127.0.0.1/32,192.168.86.0/24,192.168.64.0/24,172.16.0.0/12"
       - "traefik.http.routers.sabnzbd.middlewares=middleware-ipwhitelist"
     environment:
       - PUID=${PUID}
@@ -136,7 +136,7 @@ services:
       - "traefik.http.routers.radarr.entrypoints=websecure"
       - "traefik.http.routers.radarr.tls.certresolver=letsencrypt"
       - "traefik.http.services.radarr.loadbalancer.server.port=7878"
-      - "traefik.http.middlewares.middleware-ipwhitelist.ipallowlist.sourcerange=127.0.0.1/32,192.168.86.0/24"
+      - "traefik.http.middlewares.middleware-ipwhitelist.ipallowlist.sourcerange=127.0.0.1/32,192.168.86.0/24,192.168.64.0/24,172.16.0.0/12"
       - "traefik.http.routers.radarr.middlewares=middleware-ipwhitelist"
     container_name: radarr
     environment:
@@ -170,7 +170,7 @@ services:
       - "traefik.http.routers.sonarr.entrypoints=websecure"
       - "traefik.http.routers.sonarr.tls.certresolver=letsencrypt"
       - "traefik.http.services.sonarr.loadbalancer.server.port=8989"
-      - "traefik.http.middlewares.middleware-ipwhitelist.ipallowlist.sourcerange=127.0.0.1/32,192.168.86.0/24"
+      - "traefik.http.middlewares.middleware-ipwhitelist.ipallowlist.sourcerange=127.0.0.1/32,192.168.86.0/24,192.168.64.0/24,172.16.0.0/12"
       - "traefik.http.routers.sonarr.middlewares=middleware-ipwhitelist"
     container_name: sonarr
     environment:
@@ -204,7 +204,7 @@ services:
       - "traefik.http.routers.lidarr.entrypoints=websecure"
       - "traefik.http.routers.lidarr.tls.certresolver=letsencrypt"
       - "traefik.http.services.lidarr.loadbalancer.server.port=8686"
-      - "traefik.http.middlewares.middleware-ipwhitelist.ipallowlist.sourcerange=127.0.0.1/32,192.168.86.0/24"
+      - "traefik.http.middlewares.middleware-ipwhitelist.ipallowlist.sourcerange=127.0.0.1/32,192.168.86.0/24,192.168.64.0/24,172.16.0.0/12"
       - "traefik.http.routers.lidarr.middlewares=middleware-ipwhitelist"
     container_name: lidarr
     environment:
@@ -235,7 +235,7 @@ services:
       - "traefik.http.routers.tautulli.entrypoints=websecure"
       - "traefik.http.routers.tautulli.tls.certresolver=letsencrypt"
       - "traefik.http.services.tautulli.loadbalancer.server.port=8181"
-      - "traefik.http.middlewares.middleware-ipwhitelist.ipallowlist.sourcerange=127.0.0.1/32,192.168.86.0/24"
+      - "traefik.http.middlewares.middleware-ipwhitelist.ipallowlist.sourcerange=127.0.0.1/32,192.168.86.0/24,192.168.64.0/24,172.16.0.0/12"
       - "traefik.http.routers.tautulli.middlewares=middleware-ipwhitelist"
     container_name: tautulli
     healthcheck:
@@ -311,7 +311,7 @@ services:
       - "traefik.http.routers.prowlarr.entrypoints=websecure"
       - "traefik.http.routers.prowlarr.tls.certresolver=letsencrypt"
       - "traefik.http.services.prowlarr.loadbalancer.server.port=9696"
-      - "traefik.http.middlewares.middleware-ipwhitelist.ipallowlist.sourcerange=127.0.0.1/32,192.168.86.0/24"
+      - "traefik.http.middlewares.middleware-ipwhitelist.ipallowlist.sourcerange=127.0.0.1/32,192.168.86.0/24,192.168.64.0/24,172.16.0.0/12"
       - "traefik.http.routers.prowlarr.middlewares=middleware-ipwhitelist"
     volumes:
       - ./prowlarr:/config
@@ -727,7 +727,7 @@ services:
       - "traefik.http.routers.portainer.entrypoints=websecure"
       - "traefik.http.routers.portainer.tls.certresolver=letsencrypt"
       - "traefik.http.services.portainer.loadbalancer.server.port=9000"
-      - "traefik.http.middlewares.middleware-ipwhitelist.ipallowlist.sourcerange=127.0.0.1/32,192.168.86.0/24"
+      - "traefik.http.middlewares.middleware-ipwhitelist.ipallowlist.sourcerange=127.0.0.1/32,192.168.86.0/24,192.168.64.0/24,172.16.0.0/12"
       - "traefik.http.routers.portainer.middlewares=middleware-ipwhitelist"
     environment:
       - PUID=${PUID}
@@ -770,7 +770,7 @@ services:
       - "traefik.http.routers.uptimekuma.entrypoints=websecure"
       - "traefik.http.routers.uptimekuma.tls.certresolver=letsencrypt"
       - "traefik.http.services.uptimekuma.loadbalancer.server.port=3001"
-      - "traefik.http.middlewares.middleware-ipwhitelist.ipallowlist.sourcerange=127.0.0.1/32,192.168.86.0/24"
+      - "traefik.http.middlewares.middleware-ipwhitelist.ipallowlist.sourcerange=127.0.0.1/32,192.168.86.0/24,192.168.64.0/24,172.16.0.0/12"
       - "traefik.http.routers.uptimekuma.middlewares=middleware-ipwhitelist"
 
 networks:
