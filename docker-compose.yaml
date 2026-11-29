@@ -239,7 +239,7 @@ services:
       - "traefik.http.routers.tautulli.middlewares=middleware-ipwhitelist"
     container_name: tautulli
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8181/"]
+      test: ["CMD", "python3", "-c", "import urllib.request as u; u.build_opener(u.ProxyHandler({})).open('http://127.0.0.1:8181/', timeout=3).read()"]
       interval: 30s
       timeout: 5s
       retries: 3
