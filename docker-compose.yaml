@@ -143,6 +143,7 @@ services:
       - PUID=${PUID}
       - PGID=${PGID}
       - TZ=${TZ}
+      - RADARR__SERVER__ALLOWEDHOSTS=radarr.${BASE_DOMAIN_NAME},${LAN_IP},radarr
     volumes:
       - /docker-configs/radarr:/config
       - /movies:/movies
@@ -177,7 +178,8 @@ services:
       - PUID=${PUID}
       - PGID=${PGID}
       - TZ=${TZ}
-      - SONARR__AUTH_METHOD="External"
+      - SONARR__SERVER__ALLOWEDHOSTS=sonarr.${BASE_DOMAIN_NAME},${LAN_IP},sonarr
+      - SONARR__AUTH__METHOD=External
     volumes:
       - /docker-configs/sonarr:/config
       - /tv:/tv
@@ -211,7 +213,8 @@ services:
       - PUID=${PUID}
       - PGID=${PGID}
       - TZ=${TZ}
-      - LIDARR__AUTH_METHOD="External"
+      - LIDARR__SERVER__ALLOWEDHOSTS=lidarr.${BASE_DOMAIN_NAME},${LAN_IP},lidarr
+      - LIDARR__AUTH__METHOD=External
     volumes:
       - /docker-configs/lidarr:/config
       - /music:/music
@@ -304,6 +307,7 @@ services:
       - PUID=${PUID}
       - PGID=${PGID}
       - TZ=${TZ}
+      - PROWLARR__SERVER__ALLOWEDHOSTS=prowlarr.${BASE_DOMAIN_NAME},${LAN_IP},prowlarr
     labels:
       - "traefik.docker.network=${COMPOSE_PROJECT_NAME}_media"
       - "traefik.enable=true"
