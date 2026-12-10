@@ -1,4 +1,3 @@
-version: "3"
 services:
   # Only Traefik can reach this API proxy; never publish port 2375.
   docker-socket-proxy:
@@ -426,68 +425,68 @@ services:
       - "traefik.http.services.notifiarr.loadbalancer.server.port=5454"
       - "traefik.http.routers.notifiarr.middlewares=middleware-ipwhitelist"
 
-  jellyfin:
-    image: lscr.io/linuxserver/jellyfin:version-12.4ubu2604
-    container_name: jellyfin
-    networks:
-      - media
-      - auth
-    environment:
-      - PUID=${PUID}
-      - PGID=${PGID}
-      - TZ=${TZ}
-      - JELLYFIN_PublishedServerUrl=https://jelly.${BASE_DOMAIN_NAME}
-      - JELLYFIN_OIDC_CLIENT_SECRET=${JELLYFIN_OIDC_CLIENT_SECRET}
-    devices:
-      - /dev/dri:/dev/dri
-    volumes:
-      - /docker-configs/jellyfin/config:/config
-      - /docker-configs/jellyfin/cache:/cache
-      - type: bind
-        source: /tv
-        target: /tv
-        read_only: true
-      - type: bind
-        source: /movies
-        target: /movies
-        read_only: true
-    # Lets Jellyfin reach the public auth URL from inside Docker even if
-    # NAT hairpinning is unavailable on the host.
-    extra_hosts:
-      - "auth.${BASE_DOMAIN_NAME}:host-gateway"
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8096/System/Info/Public"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 60s
-    restart: unless-stopped
-    labels:
-      - "traefik.docker.network=${COMPOSE_PROJECT_NAME}_media"
-      - "traefik.enable=true"
-      - "traefik.http.routers.jellyfin.rule=Host(`jelly.${BASE_DOMAIN_NAME}`)"
-      - "traefik.http.routers.jellyfin.entrypoints=websecure"
-      - "traefik.http.routers.jellyfin.tls.certresolver=letsencrypt"
-      - "traefik.http.services.jellyfin.loadbalancer.server.port=8096"
+  # jellyfin:
+  #   image: lscr.io/linuxserver/jellyfin:version-12.4ubu2604
+  #   container_name: jellyfin
+  #   networks:
+  #     - media
+  #     - auth
+  #   environment:
+  #     - PUID=${PUID}
+  #     - PGID=${PGID}
+  #     - TZ=${TZ}
+  #     - JELLYFIN_PublishedServerUrl=https://jelly.${BASE_DOMAIN_NAME}
+  #     - JELLYFIN_OIDC_CLIENT_SECRET=${JELLYFIN_OIDC_CLIENT_SECRET}
+  #   devices:
+  #     - /dev/dri:/dev/dri
+  #   volumes:
+  #     - /docker-configs/jellyfin/config:/config
+  #     - /docker-configs/jellyfin/cache:/cache
+  #     - type: bind
+  #       source: /tv
+  #       target: /tv
+  #       read_only: true
+  #     - type: bind
+  #       source: /movies
+  #       target: /movies
+  #       read_only: true
+  #   # Lets Jellyfin reach the public auth URL from inside Docker even if
+  #   # NAT hairpinning is unavailable on the host.
+  #   extra_hosts:
+  #     - "auth.${BASE_DOMAIN_NAME}:host-gateway"
+  #   healthcheck:
+  #     test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8096/System/Info/Public"]
+  #     interval: 30s
+  #     timeout: 5s
+  #     retries: 3
+  #     start_period: 60s
+  #   restart: unless-stopped
+  #   labels:
+  #     - "traefik.docker.network=${COMPOSE_PROJECT_NAME}_media"
+  #     - "traefik.enable=true"
+  #     - "traefik.http.routers.jellyfin.rule=Host(`jelly.${BASE_DOMAIN_NAME}`)"
+  #     - "traefik.http.routers.jellyfin.entrypoints=websecure"
+  #     - "traefik.http.routers.jellyfin.tls.certresolver=letsencrypt"
+  #     - "traefik.http.services.jellyfin.loadbalancer.server.port=8096"
 
-  jellyplex-watched:
-    image: luigi311/jellyplex-watched:latest
-    container_name: jellyplex-watched
-    init: true
-    networks:
-      - media
-    depends_on:
-      plex:
-        condition: service_healthy
-      jellyfin:
-        condition: service_healthy
-    restart: unless-stopped
-    environment:
-      - PUID=${PUID}
-      - PGID=${PGID}
-    env_file: "./jellywatch/.env"
-    volumes:
-      - ./jellywatch:/app/config
+  # jellyplex-watched:
+  #   image: luigi311/jellyplex-watched:latest
+  #   container_name: jellyplex-watched
+  #   init: true
+  #   networks:
+  #     - media
+  #   depends_on:
+  #     plex:
+  #       condition: service_healthy
+  #     jellyfin:
+  #       condition: service_healthy
+  #   restart: unless-stopped
+  #   environment:
+  #     - PUID=${PUID}
+  #     - PGID=${PGID}
+  #   env_file: "./jellywatch/.env"
+  #   volumes:
+  #     - ./jellywatch:/app/config
 
   # Authentik: OIDC identity provider for Jellyfin. No ports are published;
   # the UI is exposed through Traefik at auth.${BASE_DOMAIN_NAME}.
